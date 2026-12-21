@@ -22,3 +22,31 @@ SERVER 192.168.99.10 INTERNET=192.168.99.10 27000
 USE_SERVER
 ```
 
+## Monitoring license usage and logs
+
+The container starts `lmgrd` with `-z` (foreground mode), so lmgrd has no debug log file and writes its log output to the container's stdout. To watch the license log, use:
+
+```shell
+docker logs CONTAINER_ID
+```
+
+If you prefer a log file inside the container, add `-l <path>` (or `-l +<path>` to append) before the other lmgrd options in the `ENTRYPOINT`, keeping `-z` so the container still runs in the foreground. The image already declares `VOLUME /usr/tmp`, and lmgrd needs a writable directory for its debug log on Linux, for example:
+
+```dockerfile
+ENTRYPOINT ["/lmgrd/etc/glnxa64/lmgrd", "-l", "/usr/tmp/debug.log", "-z", "-c", "/etc/lmgrd/licenses"]
+```
+
+To see who is using licenses, use the `lmutil` utility that ships with lmgrd in `/lmgrd/etc/glnxa64/`. From inside the container:
+
+```shell
+docker exec CONTAINER_ID /lmgrd/etc/glnxa64/lmutil lmstat -a -c /etc/lmgrd/licenses/license.lic
+```
+
+Or query the server from a client machine:
+
+```shell
+lmutil lmstat -a -c 27000@SERVER_HOSTNAME
+```
+
+The `-a` option requests a verbose listing. When nobody is signed in it still lists what is available (for example `Total of N licenses available`) with no users checked out, so an empty user list is normal. See the FlexNet `lmgrd` command-line syntax and the MathWorks "Monitor Network License Manager" guide for details.
+
